@@ -1,8 +1,8 @@
 # VaultX
 
-Local-first password manager for macOS. Your passwords never leave your machine.
+面向 macOS 的本地密码管理器，通过桌面应用管理凭据并提供快捷访问入口。
 
-本地优先的 macOS 密码管理器。你的密码永远不会离开你的设备。
+VaultX stores credentials locally and provides a quick-access window on macOS. 查看[界面截图](docs/screenshots/)了解锁屏、列表与录入流程，设计约束见[产品规格](docs/product-spec.md)。
 
 ## Screenshots / 截图
 
