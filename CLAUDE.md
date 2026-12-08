@@ -51,6 +51,7 @@ src-tauri/src/
     security.rs  — Touch ID (Keychain + LAContext via objc2)
     recovery.rs  — generate_recovery_kit, recover_with_key
   vault/         — key lifecycle: create/unlock/recovery/migration/Keychain (see contract)
+  clipboard.rs   — clipboard ownership: generation-guarded timed clear, clear on lock
   state.rs       — AppState (db, dek, legacy, last_activity)
 src-tauri/data/  — EFF diceware word list (embedded at compile time)
 

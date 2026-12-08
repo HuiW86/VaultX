@@ -74,7 +74,9 @@ src-tauri/src/
   crypto/        — Argon2id + AES-256-GCM
   db/            — SQLCipher connection, schema, queries, search
   commands/      — Tauri IPC command handlers
-  state.rs       — AppState (db, master_key, last_activity)
+  vault/         — Key lifecycle: create/unlock/recovery/migration/Keychain
+  clipboard.rs   — Clipboard ownership: timed clear, clear on lock
+  state.rs       — AppState (db, dek, legacy, last_activity)
 
 src/
   components/    — React UI (layout, lock, entry, search, settings)
@@ -88,9 +90,10 @@ src/
 
 1. **Database encryption**: SQLCipher encrypts the entire DB file at rest
 2. **Field encryption**: Sensitive fields (`password`, `hidden`, `card_number`) are additionally encrypted with AES-256-GCM
-3. **Key derivation**: Master password → Argon2id → 256-bit key
-4. **Memory safety**: Master key wrapped in `Zeroizing<[u8; 32]>`, zeroized on lock/exit
-5. **Lock clears everything**: Rust state (zeroize + close DB) + React stores (reset) + clipboard
+3. **Key derivation**: Master password → Argon2id → KEK, which wraps a random 256-bit vault data key (DEK); the recovery key wraps the same DEK (see [`docs/contracts/vault-key-lifecycle.md`](docs/contracts/vault-key-lifecycle.md))
+4. **Memory safety**: DEK wrapped in `Zeroizing<[u8; 32]>`, zeroized on lock/exit
+5. **Lock clears everything**: Rust state (zeroize + close DB) + React stores (reset) + clipboard (a secret VaultX copied is cleared on manual and auto lock)
+6. **Clipboard**: copied secrets are cleared after the `clipboard_clear_seconds` setting, only if the clipboard still holds them and no newer copy was made
 
 ## Author / 作者
 
