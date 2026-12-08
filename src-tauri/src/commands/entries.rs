@@ -3,7 +3,7 @@ use tauri::{AppHandle, Emitter, State};
 use serde::{Deserialize, Serialize};
 
 use crate::crypto::encryption::{self, is_sensitive_field_type};
-use crate::db::queries::{self, EntrySummary, EntryWithFields, Field, FieldInput};
+use crate::db::queries::{self, EntrySummary, Field, FieldInput};
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -355,30 +355,40 @@ pub fn copy_to_clipboard(
     value: String,
     clear_after_ms: Option<u64>,
     app_handle: AppHandle,
+    state: State<'_, Mutex<AppState>>,
 ) -> Result<(), String> {
-    use std::thread;
-    use std::time::Duration;
+    let value = zeroize::Zeroizing::new(value);
+
+    // The frontend never passes a timeout, so fall back to the user's setting
+    // (previously a hard-coded 30s, which ignored `clipboard_clear_seconds`).
+    let setting_seconds = {
+        let app = state.lock().map_err(|_| "State lock poisoned".to_string())?;
+        crate::commands::settings::read_settings(&app.data_dir).clipboard_clear_seconds
+    };
+    let timeout = crate::clipboard::resolve_timeout(clear_after_ms, setting_seconds);
 
     // Write to system clipboard via arboard
     let mut clipboard = arboard::Clipboard::new()
         .map_err(|e| format!("Cannot access clipboard: {e}"))?;
     clipboard
-        .set_text(&value)
+        .set_text(value.as_str())
         .map_err(|e| format!("Cannot write to clipboard: {e}"))?;
+    let generation = crate::clipboard::mark_copied(&value);
 
-    let timeout = clear_after_ms.unwrap_or(30000);
+    // Emit event to frontend for Toast display (0 = never cleared)
+    let timeout_ms = timeout.map(|t| t.as_millis() as u64).unwrap_or(0);
+    let _ = app_handle.emit("clipboard:copied", timeout_ms);
 
-    // Emit event to frontend for Toast display
-    let _ = app_handle.emit("clipboard:copied", timeout);
-
-    // Spawn background thread to clear clipboard after timeout
-    thread::spawn(move || {
-        thread::sleep(Duration::from_millis(timeout));
-        if let Ok(mut cb) = arboard::Clipboard::new() {
-            let _ = cb.set_text("");
-        }
-        let _ = app_handle.emit("clipboard:cleared", ());
-    });
+    // Clear after the timeout, but only if this is still the latest copy and the
+    // clipboard still holds it (see crate::clipboard).
+    if let Some(timeout) = timeout {
+        std::thread::spawn(move || {
+            std::thread::sleep(timeout);
+            if crate::clipboard::clear_after_timeout(generation) {
+                let _ = app_handle.emit("clipboard:cleared", ());
+            }
+        });
+    }
 
     Ok(())
 }

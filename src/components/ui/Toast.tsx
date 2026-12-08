@@ -32,7 +32,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unlistenCopied = listen<number>("clipboard:copied", (event) => {
       const ms = event.payload;
-      addToast(t("toast.copied_clearing", { seconds: Math.round(ms / 1000) }), "success", ms);
+      // 0 = the user chose "never clear" (clipboard_clear_seconds = -1)
+      if (ms > 0) {
+        addToast(t("toast.copied_clearing", { seconds: Math.round(ms / 1000) }), "success", ms);
+      } else {
+        addToast(t("generator.copied"), "success");
+      }
     });
     const unlistenCleared = listen("clipboard:cleared", () => {
       addToast(t("toast.clipboard_cleared"), "info");

@@ -1,3 +1,4 @@
+mod clipboard;
 mod commands;
 pub mod crypto;
 pub mod db;
@@ -69,6 +70,7 @@ pub fn run() {
                         if let Ok(mut app) = state.lock() {
                             app.clear();
                         }
+                        clipboard::clear_on_lock();
                         let _ = handle.emit("app:locked", ());
                     }
                 }
