@@ -5,26 +5,6 @@ use vaultx_lib::crypto::{encryption, key_derivation};
 use vaultx_lib::db::connection;
 use vaultx_lib::db::queries::{self, FieldInput};
 
-fn setup_db_with_vault(dir: &std::path::Path) -> (rusqlite::Connection, [u8; 32]) {
-    let salt = key_derivation::generate_salt();
-    let key = key_derivation::derive_key(b"test-pass", &salt).unwrap();
-    let conn = connection::init_db(dir.path_join_workaround(), &*key).unwrap();
-    queries::create_vault(&conn, "Personal", None).unwrap();
-    let mut out = [0u8; 32];
-    out.copy_from_slice(&*key);
-    (conn, out)
-}
-
-// Helper to avoid path issues
-trait PathJoin {
-    fn path_join_workaround(&self) -> &std::path::Path;
-}
-impl PathJoin for std::path::Path {
-    fn path_join_workaround(&self) -> &std::path::Path {
-        self
-    }
-}
-
 fn setup() -> (TempDir, rusqlite::Connection, [u8; 32], String) {
     let dir = TempDir::new().unwrap();
     let salt = key_derivation::generate_salt();
