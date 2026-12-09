@@ -277,6 +277,14 @@ pub fn update_entry(
 ) -> Result<(), String> {
     let now = chrono::Utc::now().to_rfc3339();
 
+    // Fields are replaced by delete + re-insert: without a transaction a failed
+    // insert would leave the entry with some or none of its fields (including the
+    // password) — permanent data loss. Roll everything back instead.
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("Begin transaction failed: {e}"))?;
+    let conn: &Connection = &tx;
+
     if let Some(t) = title {
         conn.execute(
             "UPDATE entries SET title = ?1, updated_at = ?2 WHERE id = ?3",
@@ -327,6 +335,7 @@ pub fn update_entry(
         let _ = super::search::index_entry(conn, entry_id, &current.0, current.1.as_deref());
     }
 
+    tx.commit().map_err(|e| format!("Commit failed: {e}"))?;
     Ok(())
 }
 
@@ -426,6 +435,36 @@ mod tests {
         conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
         schema::run_migrations(&conn).unwrap();
         conn
+    }
+
+    #[test]
+    fn failed_field_update_keeps_original_fields() {
+        let conn = setup_db();
+        let vault = create_vault(&conn, "Personal", None).unwrap();
+        let fields = vec![FieldInput {
+            field_type: "password".to_string(),
+            label: "Password".to_string(),
+            value: b"original".to_vec(),
+            sort_order: 0,
+        }];
+        let created = create_entry(&conn, &vault.id, "login", "GitHub", None, &fields).unwrap();
+
+        // Make the second re-inserted field fail mid-way through the replace.
+        conn.execute_batch(
+            "CREATE TRIGGER boom BEFORE INSERT ON fields WHEN NEW.label = 'boom' \
+             BEGIN SELECT RAISE(ABORT, 'boom'); END;",
+        )
+        .unwrap();
+        let replacement = vec![
+            FieldInput { field_type: "password".to_string(), label: "Password".to_string(), value: b"new".to_vec(), sort_order: 0 },
+            FieldInput { field_type: "text".to_string(), label: "boom".to_string(), value: b"x".to_vec(), sort_order: 1 },
+        ];
+        assert!(update_entry(&conn, &created.entry.id, Some("Renamed"), None, Some(&replacement)).is_err());
+
+        let after = get_entry(&conn, &created.entry.id).unwrap();
+        assert_eq!(after.entry.title, "GitHub", "title change must roll back too");
+        assert_eq!(after.fields.len(), 1);
+        assert_eq!(after.fields[0].value, b"original".to_vec());
     }
 
     #[test]

@@ -109,6 +109,7 @@ pub fn unlock(password: String, state: State<'_, Mutex<AppState>>) -> Result<Unl
 pub fn lock(state: State<'_, Mutex<AppState>>) -> Result<(), String> {
     let mut app = state.lock().map_err(|_| "State lock poisoned".to_string())?;
     app.clear(); // Zeroizes DEK, closes DB
+    crate::clipboard::clear_on_lock();
     Ok(())
 }
 
