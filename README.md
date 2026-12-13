@@ -100,6 +100,8 @@ Creator of [SkillNav](https://skillnav.dev) — helping Chinese developers disco
 
 [SkillNav](https://skillnav.dev) 帮助中文开发者发现、评估和使用 AI Agent 工具。我们持续追踪 AI 智能体生态，提供结构化的工具导航、每日精选资讯和深度技术专栏。
 
+More projects by the author / 作者的其他作品：[skillnav.dev/works](https://skillnav.dev/works)
+
 ## License
 
 [MIT](LICENSE)
