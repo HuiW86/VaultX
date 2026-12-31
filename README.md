@@ -47,7 +47,7 @@ Mainstream password managers (1Password, LastPass) force cloud subscriptions. Va
 
 - macOS (Apple Silicon or Intel)
 - [Rust](https://rustup.rs/) (latest stable)
-- [Node.js](https://nodejs.org/) >= 18
+- [Node.js](https://nodejs.org/) 20.19+ or 22.12+ (required by Vite 8; CI uses Node 20)
 - [pnpm](https://pnpm.io/)
 
 ## Getting Started
